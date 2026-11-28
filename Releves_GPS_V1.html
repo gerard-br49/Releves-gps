@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#174a72">
+<title>Relevés GPS</title>
+<style>
+:root{font-family:Arial,Helvetica,sans-serif;color:#17212b;background:#f2f5f8}
+*{box-sizing:border-box}
+body{margin:0;padding:0 0 28px}
+header{background:#174a72;color:white;padding:20px 16px 18px}
+header h1{font-size:24px;margin:0 0 5px}
+header p{margin:0;font-size:13px;opacity:.9}
+main{max-width:760px;margin:14px auto;padding:0 12px}
+.card{background:white;border-radius:13px;padding:15px;margin:12px 0;box-shadow:0 2px 9px #10203012}
+h2{font-size:18px;margin:0 0 12px}
+label{display:block;font-size:14px;font-weight:700;margin:11px 0 6px}
+input,select,button{font:inherit}
+input,select{width:100%;padding:12px;border:1px solid #cbd4dd;border-radius:9px;background:#fff;font-size:16px}
+button{border:0;border-radius:9px;padding:12px 14px;background:#174a72;color:white;font-weight:700;font-size:15px;cursor:pointer}
+button.secondary{background:#e8eef4;color:#17364e}
+button.danger{background:#a83232}
+button:disabled{opacity:.5;cursor:default}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.actions button{flex:1 1 135px}
+.hint{font-size:13px;color:#586674;line-height:1.45}
+.status{padding:10px;border-radius:8px;background:#eef5fa;color:#174a72;font-size:14px;line-height:1.4;margin-top:10px;overflow-wrap:anywhere}
+.status.error{background:#fff0f0;color:#9d2525}
+.status.good{background:#edf8ef;color:#226333}
+.point{border-top:1px solid #e4e9ee;padding:12px 0}
+.point:first-child{border-top:0}
+.point strong{display:block;font-size:16px;margin-bottom:5px}
+.point small{display:block;color:#526170;line-height:1.5;overflow-wrap:anywhere}
+.point .actions{margin-top:8px}
+.point .actions button{font-size:13px;padding:9px}
+.empty{color:#657482;text-align:center;padding:18px 4px}
+footer{text-align:center;color:#71808d;font-size:12px;padding:10px}
+#folderCount{font-weight:normal;color:#667785;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1>📍 Relevés GPS</h1>
+  <p>Enregistrer et classer des points géographiques</p>
+</header>
+<main>
+  <section class="card">
+    <h2>Mes dossiers</h2>
+    <label for="folderSelect">Dossier sélectionné</label>
+    <select id="folderSelect"></select>
+    <div class="actions">
+      <button id="newFolderBtn" class="secondary">＋ Nouveau dossier</button>
+      <button id="renameFolderBtn" class="secondary">Renommer</button>
+      <button id="deleteFolderBtn" class="danger">Supprimer le dossier</button>
+    </div>
+    <p class="hint">Chaque dossier rassemble les points d'un même lieu ou d'une même recherche.</p>
+  </section>
+
+  <section class="card">
+    <h2>Nouveau relevé</h2>
+    <label for="pointName">Nom du point</label>
+    <input id="pointName" type="text" maxlength="100" placeholder="Ex. : Ancienne borne, parcelle 247">
+    <div class="actions">
+      <button id="locateBtn">◎ Obtenir ma position GPS</button>
+      <button id="saveBtn" disabled>Enregistrer le point</button>
+    </div>
+    <div id="gpsStatus" class="status" role="status">Appuyez sur « Obtenir ma position GPS » pour effectuer un relevé.</div>
+    <p class="hint">Le téléphone doit avoir le GPS activé. Autorisez Chrome à accéder à votre position lorsque la demande apparaît. La précision indiquée dépend de la réception GPS.</p>
+  </section>
+
+  <section class="card">
+    <h2>Points enregistrés <span id="folderCount"></span></h2>
+    <div id="pointList"></div>
+    <div class="actions">
+      <button id="csvBtn" class="secondary">Exporter CSV</button>
+      <button id="txtBtn" class="secondary">Exporter TXT</button>
+    </div>
+    <p class="hint">Les fichiers exportés concernent le dossier actuellement sélectionné. Les relevés restent enregistrés dans le navigateur de ce téléphone.</p>
+  </section>
+  <footer>Relevés GPS – Version 1</footer>
+</main>
+<script>
+(() => {
+  const KEY = "relevesGPS_v1_data";
+  const $ = id => document.getElementById(id);
+  let data = loadData();
+  let pending = null;
+
+  function loadData(){
+    try {
+      const parsed = JSON.parse(localStorage.getItem(KEY) || "null");
+      if (parsed && Array.isArray(parsed.folders) && parsed.folders.length) return parsed;
+    } catch(e) {}
+    return {folders:[{id:makeId(),name:"Mes relevés",points:[]}], current:null};
+  }
+  function makeId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+  function saveData(){localStorage.setItem(KEY,JSON.stringify(data));}
+  function currentFolder(){return data.folders.find(f=>f.id===data.current)||data.folders[0];}
+  function safe(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+  function fmt(n){return Number(n).toFixed(6).replace(".",",");}
+  function dateText(iso){return new Date(iso).toLocaleString("fr-FR");}
+  function status(msg,kind=""){ $("gpsStatus").className="status "+kind; $("gpsStatus").textContent=msg; }
+  function render(){
+    const select=$("folderSelect");
+    select.innerHTML="";
+    data.folders.forEach(f=>{const o=document.createElement("option");o.value=f.id;o.textContent=f.name;select.appendChild(o);});
+    if(!data.current || !data.folders.some(f=>f.id===data.current)) data.current=data.folders[0].id;
+    select.value=data.current;
+    const folder=currentFolder();
+    $("folderCount").textContent=`(${folder.points.length})`;
+    const list=$("pointList");
+    if(!folder.points.length){list.innerHTML='<div class="empty">Aucun point dans ce dossier.</div>';}
+    else {
+      list.innerHTML=folder.points.map((p,i)=>`
+        <div class="point">
+          <strong>${i+1}. ${safe(p.name)}</strong>
+          <small>Latitude : ${fmt(p.lat)}°<br>Longitude : ${fmt(p.lon)}°<br>Relevé : ${safe(dateText(p.date))}<br>Précision annoncée : ± ${Math.round(p.accuracy)} m</small>
+          <div class="actions"><button class="secondary" data-copy="${p.id}">Copier les coordonnées</button><button class="danger" data-delete="${p.id}">Supprimer</button></div>
+        </div>`).join("");
+    }
+    $("saveBtn").disabled=!pending;
+    saveData();
+  }
+  function download(filename,content,type){
+    const blob=new Blob([content],{type});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");a.href=url;a.download=filename;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+  }
+  function fileBase(s){return (s||"releves").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9_-]+/g,"_").replace(/^_+|_+$/g,"")||"releves";}
+  function csvCell(v){return '"'+String(v).replace(/"/g,'""')+'"';}
+
+  $("folderSelect").addEventListener("change",e=>{data.current=e.target.value;pending=null;status("Dossier changé. Vous pouvez effectuer un nouveau relevé.");render();});
+  $("newFolderBtn").addEventListener("click",()=>{
+    const name=prompt("Nom du nouveau dossier :");
+    if(name===null)return;
+    if(!name.trim()){alert("Veuillez saisir un nom.");return;}
+    const f={id:makeId(),name:name.trim(),points:[]};data.folders.push(f);data.current=f.id;pending=null;render();status("Dossier créé : "+f.name,"good");
+  });
+  $("renameFolderBtn").addEventListener("click",()=>{
+    const f=currentFolder(),name=prompt("Nouveau nom du dossier :",f.name);
+    if(name===null)return;if(!name.trim()){alert("Le nom ne peut pas être vide.");return;}
+    f.name=name.trim();render();status("Dossier renommé.","good");
+  });
+  $("deleteFolderBtn").addEventListener("click",()=>{
+    if(data.folders.length===1){alert("Il faut conserver au moins un dossier.");return;}
+    const f=currentFolder();
+    if(!confirm(`Supprimer le dossier « ${f.name} » et ses ${f.points.length} point(s) ? Cette action est définitive.`))return;
+    data.folders=data.folders.filter(x=>x.id!==f.id);data.current=data.folders[0].id;pending=null;render();status("Dossier supprimé.");
+  });
+  $("locateBtn").addEventListener("click",()=>{
+    if(!navigator.geolocation){status("La géolocalisation n'est pas disponible dans ce navigateur.","error");return;}
+    pending=null;$("saveBtn").disabled=true;
+    status("Recherche de votre position GPS en cours…");
+    navigator.geolocation.getCurrentPosition(pos=>{
+      pending={lat:pos.coords.latitude,lon:pos.coords.longitude,accuracy:pos.coords.accuracy,date:new Date().toISOString()};
+      status(`Position obtenue.\nLatitude : ${fmt(pending.lat)}°\nLongitude : ${fmt(pending.lon)}°\nPrécision annoncée : ± ${Math.round(pending.accuracy)} m\nVous pouvez maintenant nommer et enregistrer ce point.`,"good");
+      $("saveBtn").disabled=false;
+    },err=>{
+      const messages={1:"Autorisation refusée. Vérifiez les autorisations de localisation de Chrome.",2:"Position indisponible. Vérifiez que le GPS est activé et réessayez à l'extérieur.",3:"La recherche GPS a dépassé le délai. Réessayez."};
+      status(messages[err.code]||"Impossible d'obtenir la position GPS.","error");
+    },{enableHighAccuracy:true,timeout:30000,maximumAge:0});
+  });
+  $("saveBtn").addEventListener("click",()=>{
+    if(!pending)return;
+    const name=$("pointName").value.trim();
+    if(!name){alert("Donnez un nom à ce relevé avant de l'enregistrer.");$("pointName").focus();return;}
+    const f=currentFolder();
+    f.points.push({id:makeId(),name,lat:pending.lat,lon:pending.lon,accuracy:pending.accuracy,date:pending.date});
+    pending=null;$("pointName").value="";render();status("Point enregistré dans « "+f.name+" ».","good");
+  });
+  $("pointList").addEventListener("click",e=>{
+    const copy=e.target.closest("[data-copy]");
+    if(copy){const p=currentFolder().points.find(x=>x.id===copy.dataset.copy);if(!p)return;
+      const t=`${p.name}\nLatitude : ${fmt(p.lat)}°\nLongitude : ${fmt(p.lon)}°`;
+      if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(()=>alert("Coordonnées copiées."),()=>alert(t));else alert(t);
+    }
+    const del=e.target.closest("[data-delete]");
+    if(del){const f=currentFolder(),p=f.points.find(x=>x.id===del.dataset.delete);if(!p)return;
+      if(confirm(`Supprimer le point « ${p.name} » ?`)){f.points=f.points.filter(x=>x.id!==p.id);render();}}
+  });
+  $("csvBtn").addEventListener("click",()=>{
+    const f=currentFolder();if(!f.points.length){alert("Ce dossier ne contient aucun point.");return;}
+    const rows=[["Dossier","Nom du point","Latitude","Longitude","Date et heure","Précision (m)"],
+      ...f.points.map(p=>[f.name,p.name,p.lat,p.lon,dateText(p.date),Math.round(p.accuracy)])];
+    const csv="\uFEFF"+rows.map(r=>r.map(csvCell).join(";")).join("\r\n");
+    download(fileBase(f.name)+".csv",csv,"text/csv;charset=utf-8");
+  });
+  $("txtBtn").addEventListener("click",()=>{
+    const f=currentFolder();if(!f.points.length){alert("Ce dossier ne contient aucun point.");return;}
+    const lines=[`DOSSIER : ${f.name}`,`Nombre de points : ${f.points.length}`,""];
+    f.points.forEach((p,i)=>lines.push(`${i+1}. ${p.name}`,`Latitude : ${fmt(p.lat)}°`,`Longitude : ${fmt(p.lon)}°`,`Date et heure : ${dateText(p.date)}`,`Précision annoncée : ± ${Math.round(p.accuracy)} m`,""));
+    download(fileBase(f.name)+".txt","\uFEFF"+lines.join("\r\n"),"text/plain;charset=utf-8");
+  });
+  render();
+})();
+</script>
+</body>
+</html>
