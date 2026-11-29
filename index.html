@@ -72,6 +72,12 @@ footer{text-align:center;color:#71808d;font-size:12px;padding:10px}
 
   <section class="card">
     <h2>Points enregistrés <span id="folderCount"></span></h2>
+    <label for="mapZoom">Zoom de la carte pour la fiche JPEG</label>
+<select id="mapZoom">
+  <option value="18">Rapproché (18)</option>
+  <option value="16" selected>Normal (16)</option>
+  <option value="14">Éloigné (14)</option>
+</select>
     <div id="pointList"></div>
     <div class="actions">
       <button id="csvBtn" class="secondary">Exporter CSV</button>
@@ -152,7 +158,7 @@ footer{text-align:center;color:#71808d;font-size:12px;padding:10px}
     });
   }
   async function createPointJpeg(p){
-    const zoom=16, size=256, grid=3;
+    const zoom=Number($("mapZoom").value)||16, size=256, grid=3;;
     const pos=tilePosition(p.lat,p.lon,zoom);
     const centerX=Math.floor(pos.x), centerY=Math.floor(pos.y);
     const offsetX=(pos.x-centerX)*size, offsetY=(pos.y-centerY)*size;
