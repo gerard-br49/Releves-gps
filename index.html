@@ -164,7 +164,7 @@ footer{text-align:center;color:#71808d;font-size:12px;padding:10px}
     const loaded=await Promise.all(tiles.map(t=>t.promise));
     tiles.forEach((t,i)=>mctx.drawImage(loaded[i],(t.dx+1)*size,(t.dy+1)*size,size,size));
     // Repère centré sur les coordonnées GPS.
-    const mx=size*1.5-offsetX, my=size*1.5-offsetY;
+    const mx=size+offsetX, my=size+offsetY;
     mctx.beginPath();mctx.arc(mx,my,17,0,Math.PI*2);mctx.fillStyle="#ffffff";mctx.fill();
     mctx.beginPath();mctx.arc(mx,my,12,0,Math.PI*2);mctx.fillStyle="#d71920";mctx.fill();
     mctx.beginPath();mctx.arc(mx,my,4,0,Math.PI*2);mctx.fillStyle="#ffffff";mctx.fill();
