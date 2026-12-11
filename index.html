@@ -177,7 +177,14 @@ footer{text-align:center;color:#71808d;font-size:12px;padding:10px}
     mctx.beginPath();mctx.arc(mx,my,12,0,Math.PI*2);mctx.fillStyle="#d71920";mctx.fill();
     mctx.beginPath();mctx.arc(mx,my,4,0,Math.PI*2);mctx.fillStyle="#ffffff";mctx.fill();
 
-    const out=document.createElement("canvas");out.width=1000;out.height=1320;
+    // Génère le QR code contenant les coordonnées GPS au format geo:.
+    if(typeof QRCode === "undefined") throw new Error("La bibliothèque QR code n'a pas pu être chargée. Vérifiez la connexion Internet.");
+    const qrBox=document.createElement("div");
+    new QRCode(qrBox,{text:`geo:${Number(p.lat)},${Number(p.lon)}`,width:220,height:220,correctLevel:QRCode.CorrectLevel.M});
+    const qrCanvas=qrBox.querySelector("canvas");
+    if(!qrCanvas) throw new Error("La création du QR code a échoué.");
+
+    const out=document.createElement("canvas");out.width=1000;out.height=1400;
     const c=out.getContext("2d");
     c.fillStyle="#ffffff";c.fillRect(0,0,out.width,out.height);
     c.fillStyle="#174a72";c.fillRect(0,0,out.width,190);
@@ -190,6 +197,8 @@ footer{text-align:center;color:#71808d;font-size:12px;padding:10px}
     c.font="20px Arial";c.fillStyle="#526170";
     c.fillText(`Date : ${dateText(p.date)}`,55,1250);
     c.fillText(`Précision annoncée : ± ${Math.round(p.accuracy)} m`,55,1285);
+    c.fillStyle="#17212b";c.font="bold 23px Arial";c.fillText("Scanner pour retrouver la position",55,1330);
+    c.drawImage(qrCanvas,735,1190,210,210);
     c.fillStyle="#526170";c.font="15px Arial";c.textAlign="right";
     c.fillText("© OpenStreetMap contributors",930,1090);c.textAlign="left";
     const blob=await new Promise(resolve=>out.toBlob(resolve,"image/jpeg",0.92));
