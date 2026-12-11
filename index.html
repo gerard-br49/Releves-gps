@@ -177,10 +177,11 @@ footer{text-align:center;color:#71808d;font-size:12px;padding:10px}
     mctx.beginPath();mctx.arc(mx,my,12,0,Math.PI*2);mctx.fillStyle="#d71920";mctx.fill();
     mctx.beginPath();mctx.arc(mx,my,4,0,Math.PI*2);mctx.fillStyle="#ffffff";mctx.fill();
 
-    // Génère le QR code contenant les coordonnées GPS au format geo:.
+    // Génère un QR code ouvrant directement la position dans Google Maps.
     if(typeof QRCode === "undefined") throw new Error("La bibliothèque QR code n'a pas pu être chargée. Vérifiez la connexion Internet.");
     const qrBox=document.createElement("div");
-    new QRCode(qrBox,{text:`geo:${Number(p.lat)},${Number(p.lon)}`,width:220,height:220,correctLevel:QRCode.CorrectLevel.M});
+    const googleMapsUrl=`https://www.google.com/maps/search/?api=1&query=${Number(p.lat)},${Number(p.lon)}`;
+    new QRCode(qrBox,{text:googleMapsUrl,width:220,height:220,correctLevel:QRCode.CorrectLevel.M});
     const qrCanvas=qrBox.querySelector("canvas");
     if(!qrCanvas) throw new Error("La création du QR code a échoué.");
 
